@@ -4,7 +4,45 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  check:
+  # The browsers wait about 40 seconds each time they close on Windows, so there each has a machine of its own.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, rules: true, need: python npm go cargo chrome edge }
+          - { os: macos-15, rules: true, need: python npm go cargo chrome edge }
+          - { os: windows-2025, rules: true, need: python npm go cargo }
+          - { os: windows-2025, rules: false, need: chrome }
+          - { os: windows-2025, rules: false, need: edge }
+    name: test (${{ matrix.os }}, ${{ matrix.need }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        if: contains(matrix.need, 'go ')
+        with:
+          go-version: stable
+          cache: false
+      - id: rust
+        shell: bash
+        run: echo "version=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ matrix.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml') }}
+      - name: The rules, the trash and the scan
+        if: matrix.rules
+        run: cargo test --locked -- --nocapture
+      - name: Real programs lose their caches and have to work as before
+        if: always()
+        run: cargo test --locked programs_make_it_again -- --ignored --nocapture
+        env:
+          DISK_CLEANER_NEED: ${{ matrix.need }}
+  build:
     strategy:
       fail-fast: false
       matrix:
@@ -13,23 +51,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - id: rust
+        shell: bash
+        run: echo "version=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
         with:
-          go-version: stable
-          cache: false
-      - name: The rules, the trash and the scan
-        run: cargo test --locked -- --nocapture
-      - name: Real programs lose their caches and have to work as before
-        if: always()
-        run: cargo test --locked programs_make_it_again -- --ignored --nocapture
-        env:
-          DISK_CLEANER_NEED: python npm go cargo chrome edge
-      - if: always() && runner.os != 'macOS'
+          path: |
+            ~/.cargo/registry
+            target
+          key: build-${{ matrix.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml') }}
+      - if: runner.os != 'macOS'
         run: cargo build --release --locked
-      - if: always() && runner.os == 'macOS'
+      - if: runner.os == 'macOS'
         run: cargo run --locked --example mac_app && ditto -c -k --keepParent "dist/Disk Cleaner.app" dist/disk-cleaner-macos.zip
-      - if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: disk-cleaner-${{ runner.os }}
           path: |

@@ -12,10 +12,9 @@ fn main() {
     let exe = format!("{app}/Contents/MacOS/disk-cleaner");
     let out = std::env::var("CARGO_TARGET_DIR").unwrap_or("target".into());
     let kinds = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
-    for kind in kinds {
-        run("rustup", &["target", "add", kind]);
-        run("cargo", &["build", "--release", "--locked", "--target", kind]);
-    }
+    run("rustup", &["target", "add", kinds[0], kinds[1]]);
+    // Both in one go, so they are built next to each other.
+    run("cargo", &["build", "--release", "--locked", "--target", kinds[0], "--target", kinds[1]]);
     fs::create_dir_all(format!("{app}/Contents/MacOS")).unwrap();
     let [arm, intel] = kinds.map(|k| format!("{out}/{k}/release/disk-cleaner"));
     run("lipo", &["-create", "-output", &exe, &arm, &intel]);
