@@ -1,0 +1,39 @@
+[package]
+name = "disk-cleaner"
+version = "2.3.1"
+edition = "2024"
+rust-version = "1.88"
+description = "See what fills a drive, and throw it away through the trash"
+license = "MIT"
+repository = "https://github.com/HighImArtist/disk-cleaner"
+publish = false
+
+[dependencies]
+eframe = { version = "=0.38.1", default-features = false, features = ["glow", "wayland", "x11", "accesskit"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.192"
+rustix = { version = "=1.1.7", features = ["fs"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSAccessibility"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSFileManager", "NSArray", "NSURL", "NSString", "NSError"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
+windows-core = "=0.62.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[[example]]
+name = "mac_app"
+path = "packaging/mac_app.rs"

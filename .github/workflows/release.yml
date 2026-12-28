@@ -1,0 +1,96 @@
+# Builds and tests the program on Linux, Windows and macOS, opens its window there, then publishes the release.
+# Starts with a version tag: git tag v2.3.0 && git push origin v2.3.0. Started by hand it does all but publish.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: cargo test --locked
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release --locked
+          d=disk-cleaner-linux-x86_64; mkdir -p out $d
+          cp target/release/disk-cleaner LICENSE README.md $d/
+          tar czf out/$d.tar.gz $d
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cargo build --release --locked
+          mkdir -p out && cp target/release/disk-cleaner.exe out/disk-cleaner-windows-x86_64.exe
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cargo run --locked --example mac_app
+          mkdir -p out && ditto -c -k --keepParent "dist/Disk Cleaner.app" out/disk-cleaner-macos.zip
+          lipo -archs "dist/Disk Cleaner.app/Contents/MacOS/disk-cleaner"
+      - name: Runs on an older Linux
+        if: runner.os == 'Linux'
+        run: docker run --rm -v "$PWD/disk-cleaner-linux-x86_64:/app:ro" debian:12 /app/disk-cleaner --scan /usr
+      # The window itself: open it on a small folder, throw something away in it, and put it back.
+      - name: Open the window
+        run: |
+          t="$HOME/window-test"; mkdir -p "$t/Videos" "$t/Music" shots
+          head -c 30000000 /dev/zero > "$t/Videos/holiday.mp4"; head -c 9000000 /dev/zero > "$t/Music/song.flac"
+          printf '%s\n' 'wait 2' idle say 'shot 1' 'pick song.flac' 'wait 0.5' 'shot 2' 'do trash' 'wait 2' idle 'shot 3' 'do undo' 'wait 2' idle 'shot 4' say quit > shots/steps
+          case $RUNNER_OS in
+            Linux) sudo apt-get install -y -q xvfb libgl1-mesa-dri libxkbcommon-x11-0 libegl1 >/dev/null; exe="xvfb-run -a target/release/disk-cleaner" ;;
+            Windows)
+              # The machine has no graphics card: Mesa's software OpenGL stands in, for this test only.
+              url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest | grep -o 'https://[^"]*release-msvc.7z' | head -1)
+              curl -fsSLo mesa.7z "$url"; 7z x mesa.7z -omesa 'x64\opengl32.dll' 'x64\libgallium_wgl.dll' -y > /dev/null
+              mkdir win; cp target/release/disk-cleaner.exe mesa/x64/*.dll win/; exe=win/disk-cleaner.exe; export GALLIUM_DRIVER=llvmpipe; t=$(cygpath -w "$t") ;;
+            macOS) exe="dist/Disk Cleaner.app/Contents/MacOS/disk-cleaner" ;;
+          esac
+          export DISK_CLEANER_DEMO="$PWD/shots/steps"; [ $RUNNER_OS = Windows ] && export DISK_CLEANER_DEMO=$(cygpath -w "$DISK_CLEANER_DEMO")
+          if [ $RUNNER_OS = Linux ]; then $exe "$t" & else "$exe" "$t" & fi
+          p=$!; for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done; kill $p 2>/dev/null || true
+          ls -la shots; ls -la "$HOME/window-test/Music"
+          test -s shots/steps-4.ppm && test -s "$HOME/window-test/Music/song.flac"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-${{ runner.os }}
+          path: shots/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ runner.os }}
+          path: out/
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: out
+      - run: |
+          cd out && sha256sum disk-cleaner-* > SHA256SUMS && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Disk Cleaner ${GITHUB_REF_NAME#v}" --notes-file ../packaging/release-notes.md disk-cleaner-* SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

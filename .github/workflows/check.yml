@@ -1,0 +1,38 @@
+# Tests and builds on real Windows, macOS and Linux machines. Only runs when started by hand.
+name: Check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - name: The rules, the trash and the scan
+        run: cargo test --locked -- --nocapture
+      - name: Real programs lose their caches and have to work as before
+        if: always()
+        run: cargo test --locked programs_make_it_again -- --ignored --nocapture
+        env:
+          DISK_CLEANER_NEED: python npm go cargo chrome edge
+      - if: always() && runner.os != 'macOS'
+        run: cargo build --release --locked
+      - if: always() && runner.os == 'macOS'
+        run: cargo run --locked --example mac_app && ditto -c -k --keepParent "dist/Disk Cleaner.app" dist/disk-cleaner-macos.zip
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: disk-cleaner-${{ runner.os }}
+          path: |
+            target/release/disk-cleaner
+            target/release/disk-cleaner.exe
+            dist/disk-cleaner-macos.zip
