@@ -384,7 +384,7 @@ const TAG: &str = "Signature: 8a477f597d28d172789f06886806bc55\n";
 /// What is called safe, and above all what is not. Each case is a folder with files in it; "a=b" gives a file its text.
 fn rules(h: &Path) {
     let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs() as i64 + 8 * 86400;
-    let mut busy = Busy::without_cargo();
+    let mut busy = Busy::without_tools();
     let mut try_it = |dir: &str, files: &[&str]| {
         let dir = h.join(dir);
         for f in files {
@@ -499,7 +499,7 @@ fn rules(h: &Path) {
     let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
     fs::OpenOptions::new().write(true).open(krate.join("src/lib.rs")).unwrap().set_modified(later).unwrap();
     assert!(
-        safety::proven(&h.join(of(Tool::CrateCode)), now, &mut Busy::without_cargo()).unwrap_err().contains("changed by hand")
+        safety::proven(&h.join(of(Tool::CrateCode)), now, &mut Busy::without_tools()).unwrap_err().contains("changed by hand")
     );
 
     // Links and closed folders.
@@ -511,16 +511,16 @@ fn rules(h: &Path) {
         let link = h.join(&app).join("Cache/Cache_Data");
         fs::create_dir_all(link.parent().unwrap()).unwrap();
         symlink(&real, &link).unwrap();
-        assert!(safety::proven(&link, now, &mut Busy::without_cargo()).unwrap_err().contains("replaced"));
+        assert!(safety::proven(&link, now, &mut Busy::without_tools()).unwrap_err().contains("replaced"));
         fs::remove_file(&link).unwrap();
         put(&link.join("index"), 0.0);
         symlink(h.join("real"), link.join("data_1")).unwrap();
-        assert!(safety::proven(&link, now, &mut Busy::without_cargo()).unwrap_err().contains("doesn't belong"));
+        assert!(safety::proven(&link, now, &mut Busy::without_tools()).unwrap_err().contains("doesn't belong"));
         fs::remove_file(link.join("data_1")).unwrap();
         fs::create_dir(link.join("index-dir")).unwrap();
         fs::set_permissions(link.join("index-dir"), fs::Permissions::from_mode(0o000)).unwrap();
         if fs::read_dir(link.join("index-dir")).is_err() {
-            assert!(safety::proven(&link, now, &mut Busy::without_cargo()).unwrap_err().contains("could not be read"));
+            assert!(safety::proven(&link, now, &mut Busy::without_tools()).unwrap_err().contains("could not be read"));
         }
         fs::set_permissions(link.join("index-dir"), fs::Permissions::from_mode(0o700)).unwrap();
 
@@ -548,7 +548,7 @@ fn run(cmd: &str, args: &[&str], dir: &Path) -> Option<String> {
 fn throw(h: &Path, at: &Path, want: impl Fn(Safe) -> bool) -> usize {
     let t = read(at);
     let mut n = 0;
-    let mut busy = Busy::without_cargo();
+    let mut busy = Busy::without_tools();
     for i in 1..t.nodes.len() as u32 {
         let p = t.path(i);
         let Some(kind) = safety::candidate(&Guard::now(), &p, t.get(i).is_dir).filter(|&k| want(k)) else { continue };

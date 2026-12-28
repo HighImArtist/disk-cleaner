@@ -270,8 +270,10 @@ impl eframe::App for App {
             raw.events.append(&mut d.events);
         }
     }
+}
 
-    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+impl Drop for App {
+    fn drop(&mut self) {
         if let Some(s) = &self.scan {
             s.progress.stop.store(true, Ordering::Relaxed);
         }

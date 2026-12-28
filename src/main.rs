@@ -73,8 +73,18 @@ fn main() -> eframe::Result {
             .with_inner_size([1320.0, 840.0])
             .with_min_inner_size([980.0, 640.0]),
         multisampling: 4,
-        renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
-    eframe::run_native("disk-cleaner", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, only)))))
+    let run = eframe::run_native("disk-cleaner", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, only)))));
+    // A Windows program without a console has nowhere to print why no window came.
+    #[cfg(windows)]
+    if let Err(e) = &run {
+        os::notice(
+            "Disk Cleaner could not start",
+            &format!(
+                "Disk Cleaner could not open its window.\n\nIt draws with DirectX 12, which this PC did not provide. Update Windows, install the latest driver for your graphics card (from NVIDIA, AMD or Intel) and restart.\n\nDetails: {e}"
+            ),
+        );
+    }
+    run
 }

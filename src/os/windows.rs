@@ -73,6 +73,16 @@ pub fn name_from(bytes: &[u8]) -> OsString {
     OsString::from_wide(&bytes.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).collect::<Vec<_>>())
 }
 
+/// A message window, for when there is no window of our own to say it in.
+pub fn notice(title: &str, text: &str) {
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_SETFOREGROUND, MessageBoxW};
+    let text16 = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (body, head) = (text16(text), text16(title));
+    let flags = MB_ICONERROR | MB_SETFOREGROUND;
+    // SAFETY: both strings are NUL-terminated and outlive the call.
+    unsafe { MessageBoxW(None, PCWSTR(body.as_ptr()), PCWSTR(head.as_ptr()), flags) };
+}
+
 /// A window app has no text output of its own; this borrows the terminal it was started from.
 pub fn console() {
     let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };

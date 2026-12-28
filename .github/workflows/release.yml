@@ -53,11 +53,7 @@ jobs:
           printf '%s\n' 'wait 2' idle say 'shot 1' 'pick song.flac' 'wait 0.5' 'shot 2' 'do trash' 'wait 2' idle 'shot 3' 'do undo' 'wait 2' idle 'shot 4' say quit > shots/steps
           case $RUNNER_OS in
             Linux) sudo apt-get install -y -q xvfb libgl1-mesa-dri libxkbcommon-x11-0 libegl1 >/dev/null; exe="xvfb-run -a target/release/disk-cleaner" ;;
-            Windows)
-              # The machine has no graphics card: Mesa's software OpenGL stands in, for this test only.
-              url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest | grep -o 'https://[^"]*release-msvc.7z' | head -1)
-              curl -fsSLo mesa.7z "$url"; 7z x mesa.7z -omesa 'x64\opengl32.dll' 'x64\libgallium_wgl.dll' -y > /dev/null
-              mkdir win; cp target/release/disk-cleaner.exe mesa/x64/*.dll win/; exe=win/disk-cleaner.exe; export GALLIUM_DRIVER=llvmpipe; t=$(cygpath -w "$t") ;;
+            Windows) exe=target/release/disk-cleaner.exe; t=$(cygpath -w "$t") ;;
             macOS) exe="dist/Disk Cleaner.app/Contents/MacOS/disk-cleaner" ;;
           esac
           export DISK_CLEANER_DEMO="$PWD/shots/steps"; [ $RUNNER_OS = Windows ] && export DISK_CLEANER_DEMO=$(cygpath -w "$DISK_CLEANER_DEMO")
@@ -65,8 +61,6 @@ jobs:
           p=$!; for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done; kill $p 2>/dev/null || true
           ls -la shots; ls -la "$HOME/window-test/Music"
           test -s shots/steps-4.ppm && test -s "$HOME/window-test/Music/song.flac"
-        env:
-          GH_TOKEN: ${{ github.token }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:

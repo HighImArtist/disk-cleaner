@@ -97,11 +97,14 @@ impl Busy {
         Busy { guard: Guard::now(), open, seen: HashMap::new(), at: Instant::now() }
     }
 
-    /// For the tests: cargo is always running there, because it runs them.
+    /// For the tests: the tools a cache waits for do not count. Cargo runs the tests, and whatever else is
+    /// open on this PC must not change their answer.
     #[cfg(test)]
-    pub fn without_cargo() -> Self {
+    pub fn without_tools() -> Self {
+        const TOOLS: [&str; 11] =
+            ["cargo", "rustc", "rust-analyzer", "clippy-driver", "npm", "pip", "yarn", "go", "pytest", "mypy", "ruff"];
         let mut b = Self::now();
-        b.open.retain(|o| !["cargo", "rustc", "rust-analyzer", "clippy-driver"].iter().any(|n| o.1.starts_with(n)));
+        b.open.retain(|o| !TOOLS.iter().any(|n| o.1.starts_with(n)));
         b
     }
 
