@@ -1,6 +1,10 @@
 # Disk Cleaner
 
-Shows what fills a drive as rings, and moves what you tick to the trash. For Linux, Windows and macOS, in Rust with [egui](https://github.com/emilk/egui).
+Shows what fills a drive as rings, and moves what you tick to the trash. A free, open source alternative to WinDirStat and DaisyDisk for Linux, Windows and macOS, in Rust with [egui](https://github.com/emilk/egui).
+
+**Download:** [Windows](https://github.com/HighImArtist/disk-cleaner/releases/latest/download/disk-cleaner-windows-x86_64.exe) · [Linux](https://github.com/HighImArtist/disk-cleaner/releases/latest/download/disk-cleaner-linux-x86_64.tar.gz) · [macOS](https://github.com/HighImArtist/disk-cleaner/releases/latest/download/disk-cleaner-macos.zip) · [how to start it on each system](https://github.com/HighImArtist/disk-cleaner/releases/latest)
+
+The files are not signed, so Windows and macOS warn the first time. The release page says what to click and has the checksums.
 
 - **Safe to delete** lists only caches that a program makes again by itself, and checks each one on the disk right before it goes.
 - **Everything goes to the trash** (the Recycle Bin on Windows), so you can undo it. Only "Empty" deletes for good, and it asks first.
@@ -22,7 +26,7 @@ Shows what fills a drive as rings, and moves what you tick to the trash. For Lin
 | System | State |
 |---|---|
 | Linux | Used on Kubuntu 26.04; all tests pass there and on Ubuntu 24.04 |
-| Windows | All tests pass on Windows Server 2025, the real Recycle Bin included. The window itself has only been opened under Wine |
+| Windows | Used by hand on Windows 11 in a virtual machine: scan, Recycle Bin and undo. All tests pass on Windows Server 2025. Not tried yet on a PC with a graphics card |
 | macOS | All tests pass on macOS 15 (Apple Silicon), the real Trash included. Nobody has clicked through the window yet |
 
 On each of these, Python, pip, npm, Go, Cargo, Chrome and Edge lost their caches and worked as before, with browser logins kept. Try it with something you can miss first.
